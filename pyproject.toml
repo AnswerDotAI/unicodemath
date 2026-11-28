@@ -7,7 +7,7 @@ name = "unicodemath"
 dynamic = ["version"]
 description = "UnicodeMath and AsciiMath linear-format math parser with pluggable output backends"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "unicodemath contributors" }]
 classifiers = [
@@ -26,6 +26,7 @@ dev = [
 
 [project.urls]
 Homepage = "https://github.com/AnswerDotAI/unicodemath"
+Documentation = "https://AnswerDotAI.github.io/unicodemath/"
 
 [tool.setuptools.dynamic]
 version = { attr = "unicodemath.__version__" }
