@@ -1,23 +1,67 @@
-"""Linear-math parser: UnicodeMath source -> a tree of `Node`s for backends to emit.
+"""Linear-math parser: UnicodeMath and AsciiMath source into a shared `Node` expression tree.
 
-A clean-room Python port of the design of Peter Jipsen's umath2latex.js (math.chapman.edu/~jipsen/unicodemath/), a Pratt/TDOP parser. Each `Node` carries `sym`, `tex`, `bp`, `kind`, and `arg`/`arg2`/`arg3`; emitters dispatch on `kind`."""
+A clean-room Python port of Peter Jipsen's `umath2latex.js` Pratt/TDOP parser. Each `Node` carries `sym`, `tex`, `bp`, `kind`, and children in `arg`/`arg2`/`arg3`; emitters such as `unicodemath.latex.to_latex` dispatch on `kind`. Register additional input dialects by adding a tokenizer to `TOKENIZERS`. Syntax errors raise `ParseError` and unknown dialect names raise `ValueError`.
 
+```{python}
+assert prefixform(parse('|x+y| ≤ |x|+|y|')) == '≤(|(+(x,y)),+(|(x),|(y)))'
+```
+"""
+# - order: 1
+# - title: Parsing and AST
+
+from __future__ import annotations
 import re
 from functools import wraps
+from typing import Literal
 from fastcore.utils import *
 
-__all__ = ['parse', 'prefixform', 'ParseError', 'Node']
+__all__ = ['parse', 'prefixform', 'Node', 'ParseError']
 
-class ParseError(Exception): pass
 
-class Sym:
+def parse(
+    src: str,                                               # Linear-format math source, e.g. `'∑_(i=1)^n i^2'`
+    dialect: Literal['unicodemath', 'asciimath'] = 'unicodemath', # Input dialect name registered in `TOKENIZERS`
+) -> Node:                                                  # Root `Node` of the parsed expression tree
+    "Parse linear math `src` into a `Node` tree for `to_latex` or custom backends."
+    if dialect not in TOKENIZERS: raise ValueError(f'Unknown dialect: {dialect}')
+    return _Parser(src, dialect).expression(0)
+
+
+def prefixform(
+    t: Node, # Root `Node` returned by `parse`
+) -> str:    # Compact `sym(arg,arg2,...)` representation (atoms bare)
+    "Format a `Node` tree as compact prefix notation for inspecting precedence and grouping."
+    st = t.sym + '('
+    if t.arg is not None: st += ','.join(prefixform(x) for x in t.arg) if isinstance(t.arg, list) else prefixform(t.arg)
+    if t.arg2 is not None: st += ',' + prefixform(t.arg2)
+    if t.arg3 is not None: st += ',' + prefixform(t.arg3)
+    return st[:-1] if st[-1] == '(' else st + ')'
+
+
+class Node:
+    "Expression tree node produced by `parse` and consumed by backends such as `to_latex`."
+    def __init__(self,
+        sym: str,          # Source symbol or operator token
+        tex: str = None,   # LaTeX command or literal text for this symbol
+        bp: int = 0,       # Binding power (precedence)
+        typ: str = None,   # Token category (e.g. `'term'`, `'function'`, `'set'`)
+        kind: str = 'atom',# AST node kind (`'atom'`, `'infix'`, `'chain'`, `'prefixop'`, `'around'`, `'matrix'`, etc.)
+        entry = None,      # Symbol-table metadata entry
+        arg = None,        # Primary child `Node` or list of child nodes
+        arg2 = None,       # Secondary child `Node` (right operand, superscript, or predicate)
+        arg3 = None,       # Tertiary child `Node` (operand of a `prefixop`)
+    ): store_attr()
+    def __repr__(self): return prefixform(self)
+
+
+class ParseError(Exception):
+    "Raised when `parse` encounters unexpected or unclosed math syntax."
+
+
+class _Sym:
     def __init__(self, sym, tex=None, lbp=0, typ=None):
         store_attr()
         self.nudk = self.ledk = self.nbp = self.ledbp = self.closer = self.texr = None
-
-class Node:
-    def __init__(self, sym, tex=None, bp=0, typ=None, kind='atom', entry=None, arg=None, arg2=None, arg3=None): store_attr()
-    def __repr__(self): return prefixform(self)
 
 _names = 'or ln and lim sin cos tan cot sec csc log gcd lcm det'.split()
 
@@ -44,7 +88,7 @@ def _number(toks, s, i):
     toks.append(('number', s[i:j]))
     return j
 
-def tokenize(s):
+def _tokenize(s):
     "Token `(typ, sym)` pairs; typ is None, 'number', or 'function'"
     toks,i,n = [],0,len(s)
     while i < n:
@@ -73,40 +117,40 @@ def tokenize(s):
 
 SYMS = {}
 
-def listable(f):
+def _listable(f):
     "`f` may take a list of tuples as its first arg: each tuple is called as `f(*el, *rest)`"
     @wraps(f)
     def _f(x, *args, **kw): return [f(*o, *args, **kw) for o in x] if isinstance(x, list) else f(x, *args, **kw)
     return _f
 
-@listable
+@_listable
 def _symbol(sym, tex=None, lbp=0, typ=None):
     s = SYMS.get(sym)
     if s:
         s.tex = tex
         if lbp >= s.lbp: s.lbp = lbp
-    else: s = SYMS[sym] = Sym(sym, tex, lbp, typ)
+    else: s = SYMS[sym] = _Sym(sym, tex, lbp, typ)
     return s
 
-@listable
+@_listable
 def _constant(sym, tex=None, typ=None):
     s = _symbol(sym, tex, 0, typ)
     s.nudk = 'const'
     return s
 
-@listable
+@_listable
 def _infix(sym, tex, bp, ledk='infix'):
     s = _symbol(sym, tex, bp)
     s.ledk,s.ledbp = ledk,bp
     return s
 
-@listable
+@_listable
 def _prefix(sym, tex, bp, nudk='prefix'):
     s = _symbol(sym, tex)
     s.nudk,s.nbp = nudk,bp
     return s
 
-@listable
+@_listable
 def _aroundfix(l, r, texl, texr, bp):
     s = _symbol(l, texl)
     _symbol(r, texr, -1)
@@ -175,12 +219,12 @@ _prefix([('■','■'), ('█','█')], 100, 'matrix')
 _prefix([('frac','\\frac'), ('root','\\root'), ('stackrel','\\stackrel')], 100, 'binary')
 
 END = Node(')end)', tex='', bp=-1)
-_LIT = Sym('(literal)', '')
+_LIT = _Sym('(literal)', '')
 _infx = re.compile(r"['^:,+⋅/)]")
 
-TOKENIZERS = {'unicodemath': tokenize}
+TOKENIZERS = {'unicodemath': _tokenize}
 
-class Parser:
+class _Parser:
     def __init__(self, src, dialect='unicodemath'):
         self.dialect = dialect
         self.toks,self.i,self.token = TOKENIZERS[dialect](src),0,None
@@ -197,7 +241,7 @@ class Parser:
             self.token = Node(sym, tex='', typ='term', entry=_LIT)
             return
         if typ == 'function':
-            e = Sym(sym, '\\text{'+sym+'}', 0, 'function')
+            e = _Sym(sym, '\\text{'+sym+'}', 0, 'function')
             e.nudk = 'const'
         else: e = SYMS.get(sym) or _auto(sym)
         self.token = Node(sym, tex=e.tex, bp=e.lbp, typ=e.typ, entry=e)
@@ -365,22 +409,7 @@ class Parser:
         return t
 
 def _auto(sym):
-    s = Sym(sym)
+    s = _Sym(sym)
     s.nudk = 'const'
     return s
 
-def parse(
-    src, # Linear-format math source, e.g. '∑_(i=1)^n i^2'
-    dialect='unicodemath', # Source dialect: 'unicodemath' or 'asciimath'
-):
-    "Parse `src` into a `Node` tree for `to_latex` etc"
-    if dialect not in TOKENIZERS: raise ValueError(f'Unknown dialect: {dialect}')
-    return Parser(src, dialect).expression(0)
-
-def prefixform(t):
-    "Parse-tree check format: `sym(arg,arg2,...)`, constants bare"
-    st = t.sym + '('
-    if t.arg is not None: st += ','.join(prefixform(x) for x in t.arg) if isinstance(t.arg, list) else prefixform(t.arg)
-    if t.arg2 is not None: st += ',' + prefixform(t.arg2)
-    if t.arg3 is not None: st += ',' + prefixform(t.arg3)
-    return st[:-1] if st[-1] == '(' else st + ')'

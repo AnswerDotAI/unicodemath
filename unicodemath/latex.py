@@ -1,6 +1,25 @@
-"Emit LaTeX from a parsed linear-math `Node` tree, matching the reference converter byte-for-byte"
+r"""Emit LaTeX from a parsed linear-math `Node` tree, matching Peter Jipsen's reference converter byte-for-byte.
+
+```{python}
+from unicodemath import parse
+
+assert to_latex(parse('∀x>0 x^a x^b = x^(a+b)')) == r'\forall x > 0(x^ax^b = x^{a+b})'
+assert to_latex(parse('int_0^oo e^(-x) dx', dialect='asciimath')) == r'\int_0^\infty e^{-x}dx'
+```
+"""
+# - order: 2
+# - title: LaTeX emission
+
+from .core import Node
 
 __all__ = ['to_latex']
+
+
+def to_latex(
+    t: Node, # Parsed expression tree from `unicodemath.core.parse`
+) -> str:      # Rendered LaTeX string
+    "Emit a parsed `Node` tree as LaTeX."
+    return _emit[t.kind](t)
 
 def _wrap(sub, t, brace=False):
     if (sub.bp > t.bp or sub.arg is None or sub.arg == []
@@ -82,6 +101,3 @@ _emit = dict(atom=_atom, funcapp=_funcapp, infix=_infix, infixr=_infixr, chain=_
     minus=_minus, prefixop=_prefixop, around=_around, quant=_quant, setb=_setb, sqrt=_sqrt, bracket=_bracket, frac=_frac, root=_root,
     stackrel=_stackrel, mrow=_mrow, matrix=_matrix, amlist=_amlist)
 
-def to_latex(t):
-    "Emit `t` (from `parse`) as LaTeX"
-    return _emit[t.kind](t)

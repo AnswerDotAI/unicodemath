@@ -19,7 +19,7 @@ _AM = {'*':'⋅', '**':'*', '//':'/', '/':'⁄', 'xx':'×', '-:':'÷', '@':'∘'
 _AM |= {k:k for k in 'and or frac root stackrel lim sin cos tan cot sec csc ln log det gcd lcm mod div'.split()}
 _maxlen = max(map(len, _AM))
 
-def am_tokenize(s):
+def _am_tokenize(s):
     "Token `(typ, sym)` pairs with AsciiMath names mapped to shared-table symbols"
     toks,i,n = [],0,len(s)
     while i < n:
@@ -40,4 +40,4 @@ def am_tokenize(s):
             i += 1
     return toks
 
-TOKENIZERS['asciimath'] = am_tokenize
+TOKENIZERS['asciimath'] = _am_tokenize
