@@ -1,8 +1,6 @@
 """Linear-math parser: UnicodeMath source -> a tree of `Node`s for backends to emit.
 
-A clean-room Python port of the design of Peter Jipsen's umath2latex.js
-(math.chapman.edu/~jipsen/unicodemath/), a Pratt/TDOP parser. Each `Node` carries
-`sym`, `tex`, `bp`, `kind`, and `arg`/`arg2`/`arg3`; emitters dispatch on `kind`."""
+A clean-room Python port of the design of Peter Jipsen's umath2latex.js (math.chapman.edu/~jipsen/unicodemath/), a Pratt/TDOP parser. Each `Node` carries `sym`, `tex`, `bp`, `kind`, and `arg`/`arg2`/`arg3`; emitters dispatch on `kind`."""
 
 import re
 from functools import wraps

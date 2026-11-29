@@ -1,7 +1,6 @@
 """AsciiMath dialect: a longest-match tokenizer aliasing AsciiMath names onto the shared symbol table.
 
-Symbol facts follow the published syntax list at asciimath.org. Registering here adds
-'asciimath' to `TOKENIZERS`, so `parse(src, dialect='asciimath')` works once this module loads."""
+Symbol facts follow the published syntax list at asciimath.org. Registering here adds 'asciimath' to `TOKENIZERS`, so `parse(src, dialect='asciimath')` works once this module loads."""
 
 from .core import TOKENIZERS, _number
 
