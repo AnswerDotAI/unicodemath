@@ -5,10 +5,12 @@ d = { 'settings': { 'branch': 'main',
                 'git_url': 'https://github.com/AnswerDotAI/unicodemath',
                 'doc_host': 'https://AnswerDotAI.github.io',
                 'doc_baseurl': '/unicodemath'},
-  'syms': { 'unicodemath.core': { 'unicodemath.core': ('docs/api/core.html', 'unicodemath/core.py'),
-                                  'unicodemath.core.parse': ('docs/api/core.html#parse', 'unicodemath/core.py'),
-                                  'unicodemath.core.prefixform': ('docs/api/core.html#prefixform', 'unicodemath/core.py'),
-                                  'unicodemath.core.Node': ('docs/api/core.html#node', 'unicodemath/core.py'),
-                                  'unicodemath.core.ParseError': ('docs/api/core.html#parseerror', 'unicodemath/core.py')},
-            'unicodemath.latex': { 'unicodemath.latex': ('docs/api/latex.html', 'unicodemath/latex.py'),
-                                   'unicodemath.latex.to_latex': ('docs/api/latex.html#to_latex', 'unicodemath/latex.py')}}}
+  'syms': { 'unicodemath.core': { 'unicodemath.core': ('api/core.html', 'unicodemath/core.py'),
+                                  'unicodemath.core.parse': ('api/core.html#parse', 'unicodemath/core.py'),
+                                  'unicodemath.core.prefixform': ('api/core.html#prefixform', 'unicodemath/core.py'),
+                                  'unicodemath.core.Node': ('api/core.html#node', 'unicodemath/core.py'),
+                                  'unicodemath.core.ParseError': ('api/core.html#parseerror', 'unicodemath/core.py')},
+            'unicodemath.latex': { 'unicodemath.latex': ('api/latex.html', 'unicodemath/latex.py'),
+                                   'unicodemath.latex.to_latex': ('api/latex.html#to_latex', 'unicodemath/latex.py')}}}
+
+docs = {'API': ['unicodemath.core', 'unicodemath.latex']}

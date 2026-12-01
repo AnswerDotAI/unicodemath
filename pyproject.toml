@@ -28,7 +28,7 @@ dev = [
 Homepage = "https://github.com/AnswerDotAI/unicodemath"
 Documentation = "https://AnswerDotAI.github.io/unicodemath/"
 
-[project.entry-points.nbdev]
+[project.entry-points.fastship]
 unicodemath = "unicodemath._modidx:d"
 [tool.setuptools.dynamic]
 version = { attr = "unicodemath.__version__" }
