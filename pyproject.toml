@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unicodemath"
-dynamic = ["version"]
 description = "UnicodeMath and AsciiMath linear-format math parser with pluggable output backends"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,6 +15,7 @@ classifiers = [
 ]
 
 dependencies = ["fastcore>=2.1.2"]
+version = "0.1.2"
 
 [project.optional-dependencies]
 dev = [
@@ -30,8 +30,5 @@ Documentation = "https://AnswerDotAI.github.io/unicodemath/"
 
 [project.entry-points.fastship]
 unicodemath = "unicodemath._modidx:d"
-[tool.setuptools.dynamic]
-version = { attr = "unicodemath.__version__" }
-
 [tool.setuptools.packages.find]
 include = ["unicodemath"]

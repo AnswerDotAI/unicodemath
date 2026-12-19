@@ -47,4 +47,4 @@ The goal is the common mathematical core of both notations, not either spec in f
 
 ## Development
 
-Version lives in `unicodemath/__init__.py` as `__version__`; release uses fastship (`ship-bump`, `ship-gh`, `ship-pypi`). Tests: `pytest -q`. The Jipsen sample fixtures in `tests/fixtures/` were generated one time from the reference JS and are the port contract: our output must byte-match them.
+`project.version` in `pyproject.toml` sets the package version. Releases use fastship (`ship-bump`, `ship-gh`, `ship-pypi`). Tests: `pytest -q`. The Jipsen sample fixtures in `tests/fixtures/` were generated one time from the reference JS and are the port contract: our output must byte-match them.
