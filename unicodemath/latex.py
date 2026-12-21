@@ -22,11 +22,11 @@ def to_latex(
     return _emit[t.kind](t)
 
 def _wrap(sub, t, brace=False):
-    if (sub.bp > t.bp or sub.arg is None or sub.arg == []
-        or (sub.sym == t.sym and isinstance(t.arg, list) and len(t.arg) == 1)): return to_latex(sub)
-    if brace: return '{' + to_latex(sub) + '}'
     st = to_latex(sub)
-    return st if st[:1] == '[' else '(' + st + ')'
+    if sub.bp > t.bp or not sub.arg: return st
+    if sub.sym == t.sym and isinstance(t.arg, list) and len(t.arg) == 1: return st
+    if brace: return '{' + st + '}'
+    return st if st.startswith('[') else '(' + st + ')'
 
 def _isalpha(c): return 'a' <= c <= 'z' or 'A' <= c <= 'Z'
 
@@ -40,31 +40,21 @@ def _funcapp(t):
     fl = st[:1] in ('(', '[')
     return t.tex + ('' if fl else '(') + st + ('' if fl else ')')
 
-def _infix(t): return _wrap(t.arg, t) + t.tex + (' ' if t.tex[0] == '\\' else '') + _wrap(t.arg2, t)
+def _operator(t):
+    if t.sym == ',': return t.tex
+    if t.kind != 'infix' and t.bp < 50: return f' {t.tex} '
+    return t.tex + (' ' if t.tex.startswith('\\') else '')
 
-def _infixr(t):
-    if t.sym in ('^', '_'): return _wrap(t.arg, t) + t.tex + _wrap(t.arg2, t, True)
-    s1 = ' ' if t.bp < 50 else ''
-    s2 = ' ' if t.bp < 50 or t.tex[0] == '\\' else ''
-    return _wrap(t.arg, t) + s1 + t.tex + s2 + _wrap(t.arg2, t)
+def _infix(t): return _wrap(t.arg, t) + _operator(t) + _wrap(t.arg2, t, t.sym in ('^', '_'))
 
 def _chain(t):
-    st = t.tex if not t.arg else _wrap(t.arg[0], t)
-    if t.sym == '\\,':
-        for i, x in enumerate(t.arg[1:], 1):
-            if i == len(t.arg)-1 and x.arg3 is not None: st += ' ' + to_latex(x)
-            else: st += _wrap(x, t)
-        return st
-    s1 = ' ' if t.bp < 50 and t.sym != ',' else ''
-    s2 = ' ' if (t.bp < 50 or t.tex[0] == '\\') and t.sym != ',' else ''
-    for x in t.arg[1:]: st += s1 + t.tex + s2 + _wrap(x, t)
-    return st
-
-def _abschain(t):
+    if not t.arg: return t.tex
+    if t.sym != '\\,': return _operator(t).join(_wrap(x, t) for x in t.arg)
+    sep = ' ' if t.kind == 'abschain' else ''
     st = _wrap(t.arg[0], t)
     for i, x in enumerate(t.arg[1:], 1):
         if i == len(t.arg)-1 and x.arg3 is not None: st += ' ' + to_latex(x)
-        else: st += ' ' + _wrap(x, t)
+        else: st += sep + _wrap(x, t)
     return st
 
 def _absr(t): return '|' + to_latex(t.arg) + '|'
@@ -97,7 +87,7 @@ def _mrow(t): return '&'.join(to_latex(x) for x in t.arg)
 def _matrix(t): return '\\begin{' + t.tex + '}' + '\\\\'.join(to_latex(r) for r in t.arg) + '\\end{' + t.tex + '}'
 def _amlist(t): return '[' + ','.join(to_latex(x) for x in t.arg) + ']'
 
-_emit = dict(atom=_atom, funcapp=_funcapp, infix=_infix, infixr=_infixr, chain=_chain, abschain=_abschain, absr=_absr, postfix=_postfix, prefix=_prefix,
+_emit = dict(atom=_atom, funcapp=_funcapp, infix=_infix, infixr=_infix, chain=_chain, abschain=_chain, absr=_absr, postfix=_postfix, prefix=_prefix,
     minus=_minus, prefixop=_prefixop, around=_around, quant=_quant, setb=_setb, sqrt=_sqrt, bracket=_bracket, frac=_frac, root=_root,
     stackrel=_stackrel, mrow=_mrow, matrix=_matrix, amlist=_amlist)
 

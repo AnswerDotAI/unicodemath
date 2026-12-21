@@ -1,7 +1,7 @@
-import json
+import json, pytest
 from pathlib import Path
 from fastcore.test import test_eq as teq
-from unicodemath import parse, to_latex, prefixform
+from unicodemath import parse, to_latex, prefixform, ParseError
 
 fixtures = Path(__file__).parent/'fixtures'
 
@@ -23,14 +23,21 @@ am_samples = {  # chkstyle: ignore-node
     '(x+1)(x-1)': (r'(x+1)(x-1)', r'\,(+(x,1),-(x,1))'),
     'stackrel(def)(=)': (r'\stackrel{def}{=}', r'stackrel(\,(d,e,f),=)'),
     '[[a,b],[c,d]]': (r'\begin{bmatrix}a&b\\c&d\end{bmatrix}', '■(&(a,b),&(c,d))'),
+    'a<=1.25': (r'a \le 1.25', '≤(a,1.25)'),
 }
 
 um_samples = {  # chkstyle: ignore-node
     '■(a&b@c&d)': (r'\begin{matrix}a&b\\c&d\end{matrix}', '■(&(a,b),&(c,d))'),
     '█(x&=y@z&=w)': (r'\begin{aligned}x&=y\\z&=w\end{aligned}', r'█(&(x,\,(=,y)),&(z,\,(=,w)))'),
     'A = ■(a&b@c&d)': (r'A = \begin{matrix}a&b\\c&d\end{matrix}', '=(A,■(&(a,b),&(c,d)))'),
+    'x∫y': (r'x \int y', r'\,(x,∫(,y))'),
+    r'\{a,b,c\}': (r'\{a,b,c\}', r'\{(,(a,b,c))'),
 }
 
 def test_jipsen_samples(): chk(json.loads((fixtures/'jipsen_samples.json').read_text()))
 def test_asciimath(): chk(am_samples, 'asciimath')
-def test_matrices(): chk(um_samples)
+def test_unicodemath(): chk(um_samples)
+
+def test_malformed():
+    for src in ('1+', 'x^', 'a)b', '(x', 'a=', '1+)', '-(x'):
+        with pytest.raises(ParseError): parse(src)

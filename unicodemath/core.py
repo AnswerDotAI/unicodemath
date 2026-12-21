@@ -24,7 +24,10 @@ def parse(
 ) -> Node:                                                  # Root `Node` of the parsed expression tree
     "Parse linear math `src` into a `Node` tree for `to_latex` or custom backends."
     if dialect not in TOKENIZERS: raise ValueError(f'Unknown dialect: {dialect}')
-    return _Parser(src, dialect).expression(0)
+    parser = _Parser(src, dialect)
+    result = parser.expression(0)
+    if parser.token is not END: raise ParseError(f"Unexpected '{parser.token.sym}'")
+    return result
 
 
 def prefixform(
@@ -63,57 +66,18 @@ class _Sym:
         store_attr()
         self.nudk = self.ledk = self.nbp = self.ledbp = self.closer = self.texr = None
 
-_names = 'or ln and lim sin cos tan cot sec csc log gcd lcm det'.split()
+def _lexer(symbols):
+    return re.compile(r'(?P<number>[0-9]+(?:\.[0-9]*)?)|' + symbols + r'|[^\x00-\x20]', re.X).finditer
 
-def _isalpha(c): return 'a' <= c <= 'z' or 'A' <= c <= 'Z'
+_unicode = _lexer(r'''
+    (?P<skip> %[^\r\n]* | \\(?:[\x00-\x20]|\Z) )
+  | \\(?:[{}]|[a-zA-Z]*)
+  | or|ln|and|lim|sin|cos|tan|cot|sec|csc|log|gcd|lcm|det
+  | d(?=[a-zA-Z]\()  # dx(...) starts with the differential d, not a function named dx
+  | (?P<function> [a-zA-Z]{2,} (?=\() )
+''')
 
-def _backslash(toks, s, i):
-    i += 1
-    c = s[i] if i < len(s) else ''
-    if c <= ' ': return i+1
-    if c in '{}':
-        toks.append((None, '\\'+c))
-        return i+1
-    j = i
-    while j < len(s) and _isalpha(s[j]): j += 1
-    toks.append((None, '\\'+s[i:j]))
-    return j
-
-def _number(toks, s, i):
-    j = i+1
-    while j < len(s) and '0' <= s[j] <= '9': j += 1
-    if j < len(s) and s[j] == '.':
-        j += 1
-        while j < len(s) and '0' <= s[j] <= '9': j += 1
-    toks.append(('number', s[i:j]))
-    return j
-
-def _tokenize(s):
-    "Token `(typ, sym)` pairs; typ is None, 'number', or 'function'"
-    toks,i,n = [],0,len(s)
-    while i < n:
-        c = s[i]
-        if c <= ' ': i += 1
-        elif s[i:i+3] in _names or s[i:i+2] in _names:
-            t = s[i:i+3] if s[i:i+3] in _names else s[i:i+2]
-            toks.append((None, t))
-            i += len(t)
-        elif (m := re.match(r'[a-zA-Z]{2,}\(', s[i:])):
-            t = m[0][:-1]
-            if len(t) == 2 and t[0] == 'd': t = 'd'
-            toks.append((None if t == 'd' else 'function', t))
-            i += len(t)
-        elif _isalpha(c):
-            toks.append((None, c))
-            i += 1
-        elif c == '\\': i = _backslash(toks, s, i)
-        elif '0' <= c <= '9': i = _number(toks, s, i)
-        elif c == '%':
-            while i < n and s[i] not in '\n\r': i += 1
-        else:
-            toks.append((None, c))
-            i += 1
-    return toks
+def _tokenize(s): return [(m.lastgroup, m[0]) for m in _unicode(s) if m.lastgroup!='skip']
 
 SYMS = {}
 
@@ -227,40 +191,28 @@ TOKENIZERS = {'unicodemath': _tokenize}
 class _Parser:
     def __init__(self, src, dialect='unicodemath'):
         self.dialect = dialect
-        self.toks,self.i,self.token = TOKENIZERS[dialect](src),0,None
+        self.toks = map(_node, TOKENIZERS[dialect](src))
         self.advance()
 
     def advance(self, expected=None):
         if expected and self.token.sym != expected: raise ParseError(f"Expected '{expected}', got '{self.token.sym}'")
-        if self.i >= len(self.toks):
-            self.token = END
-            return
-        typ,sym = self.toks[self.i]
-        self.i += 1
-        if typ == 'number':
-            self.token = Node(sym, tex='', typ='term', entry=_LIT)
-            return
-        if typ == 'function':
-            e = _Sym(sym, '\\text{'+sym+'}', 0, 'function')
-            e.nudk = 'const'
-        else: e = SYMS.get(sym) or _auto(sym)
-        self.token = Node(sym, tex=e.tex, bp=e.lbp, typ=e.typ, entry=e)
+        self.token = next(self.toks, END)
 
     def expression(self, rbp, nbl=False):
         t = self.token
+        if t.bp < 0: raise ParseError('Expected an expression')
         self.advance()
         left = self.nud(t)
-        while rbp < self.token.bp or (self.token.bp == 0 and not nbl and rbp < 72):
-            if self.token.bp == 0 and not nbl and rbp < 72:
-                e = SYMS['\\,']
-                newleft = self._l_chain(Node('\\,', tex=e.tex, bp=72, typ='term', entry=e), left, True)
-                if left.sym == '\\,': left.arg.append(newleft.arg[1])
-                else: left = newleft
-            if rbp < self.token.bp:
-                t = self.token
+        while True:
+            t = self.token
+            if rbp < t.bp:
                 self.advance()
                 left = self.led(t, left, nbl)
-        return left
+            elif t.bp == 0 and not nbl and rbp < 72:
+                right = self.expression(72, True)
+                if left.sym == '\\,': left.arg.append(right)
+                else: left = Node('\\,', tex='\\,', bp=72, typ='term', entry=SYMS['\\,'], kind='chain', arg=[left, right])
+            else: return left
 
     def nud(self, t): return getattr(self, '_n_'+t.entry.nudk)(t) if t.entry and t.entry.nudk else t
     def led(self, t, left, nbl): return getattr(self, '_l_'+t.entry.ledk)(t, left, nbl)
@@ -280,8 +232,7 @@ class _Parser:
 
     def _n_minus(self, t):
         if self.token.sym == '}': return t
-        try: t.arg = self.expression(70)
-        except ParseError: return t
+        t.arg = self.expression(70)
         t.bp,t.kind = 70,'minus'
         return t
 
@@ -306,21 +257,13 @@ class _Parser:
         return t
 
     def _n_setb(self, t):
-        a = []
+        t.arg = []
         if self.token.sym != '\\}':
-            a.append(self.expression(38, True))
+            member = self.expression(38, True)
             if self.token.sym in ('|', ':', '∣'):
                 self.advance()
-                t.arg,t.arg2 = a[0],self.expression(10)
-            elif self.token.sym == ',':
-                self.advance(',')
-                while True:
-                    a.append(self.expression(0))
-                    if self.token.sym != ',': break
-                    self.advance(',')
-                t.arg = a
-            else: t.arg = a
-        else: t.arg = a
+                t.arg,t.arg2 = member,self.expression(10)
+            else: t.arg = [member]
         self.advance('\\}')
         t.typ,t.bp,t.kind = 'set',60,'setb'
         return t
@@ -349,13 +292,10 @@ class _Parser:
         return t
 
     def _l_chain(self, t, left, nbl):
-        a = [left]
-        if self.token.sym != ')end)':
-            while True:
-                a.append(self.expression(t.entry.ledbp, nbl))
-                if self.token.sym != t.sym: break
-                self.advance(t.sym)
-        t.arg,t.kind = a,'chain'
+        t.arg,t.kind = [left, self.expression(t.entry.ledbp, nbl)],'chain'
+        while self.token.sym == t.sym:
+            self.advance()
+            t.arg.append(self.expression(t.entry.ledbp, nbl))
         return t
 
     def _l_postfix(self, t, left, nbl):
@@ -408,8 +348,12 @@ class _Parser:
         t.arg,t.arg2,t.kind = left,self.expression(t.entry.ledbp, nbl),'frac'
         return t
 
-def _auto(sym):
-    s = _Sym(sym)
-    s.nudk = 'const'
-    return s
+def _node(token):
+    typ,sym = token
+    if typ=='number': return Node(sym, tex='', typ='term', entry=_LIT)
+    if typ=='function':
+        e = _Sym(sym, '\\text{'+sym+'}', typ='function')
+        e.nudk = 'const'
+    else: e = SYMS.get(sym) or _Sym(sym)
+    return Node(sym, tex=e.tex, bp=e.lbp, typ=e.typ, entry=e)
 
