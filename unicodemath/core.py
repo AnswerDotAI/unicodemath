@@ -48,7 +48,7 @@ class Node:
         tex: str = None,   # LaTeX command or literal text for this symbol
         bp: int = 0,       # Binding power (precedence)
         typ: str = None,   # Token category (e.g. `'term'`, `'function'`, `'set'`)
-        kind: str = 'atom',# AST node kind (`'atom'`, `'infix'`, `'chain'`, `'prefixop'`, `'around'`, `'matrix'`, etc.)
+        kind: str = 'atom',# AST node kind (`'atom'`, `'infix'`, `'chain'`, `'juxtapose'`, `'prefixop'`, `'around'`, `'matrix'`, etc.)
         entry = None,      # Symbol-table metadata entry
         arg = None,        # Primary child `Node` or list of child nodes
         arg2 = None,       # Secondary child `Node` (right operand, superscript, or predicate)
@@ -167,7 +167,8 @@ _prefix(_specs(['↓ downarrow', '↑ uparrow', '↕ updownarrow', '⇓ Downarro
     '↠ twoheadrightarrow', '↦ mapsto', '↤ mapsfrom', '← leftarrow', '↔ leftrightarrow', '⇒ Rightarrow', '⇐ Leftarrow', '⇔ Leftrightarrow']), 70)
 _prefixop('log', '\\log', 70)
 _prefix('±', '\\pm', 70)
-_infixchain('\\,', '\\,', 72)
+_JUXT_BP = 72
+_juxtapose = partial(Node, r'\,', tex='', bp=_JUXT_BP, typ='term', kind='juxtapose')
 _infixr('^', '^', 75)
 _infixr('_', '_', 77)
 _aroundfix([('|','|','|','|'), ('⌊','⌋','\\lfloor ','\\rfloor '), ('⌈','⌉','\\lceil ','\\rceil')], 80)
@@ -208,10 +209,10 @@ class _Parser:
             if rbp < t.bp:
                 self.advance()
                 left = self.led(t, left, nbl)
-            elif t.bp == 0 and not nbl and rbp < 72:
-                right = self.expression(72, True)
-                if left.sym == '\\,': left.arg.append(right)
-                else: left = Node('\\,', tex='\\,', bp=72, typ='term', entry=SYMS['\\,'], kind='chain', arg=[left, right])
+            elif t.bp == 0 and not nbl and rbp < _JUXT_BP:
+                right = self.expression(_JUXT_BP, True)
+                if left.kind == 'juxtapose': left.arg.append(right)
+                else: left = _juxtapose(arg=[left,right])
             else: return left
 
     def nud(self, t): return getattr(self, '_n_'+t.entry.nudk)(t) if t.entry and t.entry.nudk else t
@@ -307,7 +308,7 @@ class _Parser:
         if self.token.sym == '|':
             self.advance()
             right = Node('|', tex='|', bp=80, arg=t.arg2, kind='absr')
-            return Node('\\,', tex='\\,', bp=72, arg=[left, right], kind='abschain')
+            return _juxtapose(arg=[left,right], tex=' ')
         t.kind = 'infix'
         return t
 

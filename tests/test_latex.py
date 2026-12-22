@@ -30,7 +30,7 @@ um_samples = {  # chkstyle: ignore-node
     '■(a&b@c&d)': (r'\begin{matrix}a&b\\c&d\end{matrix}', '■(&(a,b),&(c,d))'),
     '█(x&=y@z&=w)': (r'\begin{aligned}x&=y\\z&=w\end{aligned}', r'█(&(x,\,(=,y)),&(z,\,(=,w)))'),
     'A = ■(a&b@c&d)': (r'A = \begin{matrix}a&b\\c&d\end{matrix}', '=(A,■(&(a,b),&(c,d)))'),
-    'x∫y': (r'x \int y', r'\,(x,∫(,y))'),
+    'xy∫_a^b t': (r'xy \int_a^bt', r'\,(x,y,∫(a,b,t))'),
     r'\{a,b,c\}': (r'\{a,b,c\}', r'\{(,(a,b,c))'),
 }
 

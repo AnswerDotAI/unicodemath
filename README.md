@@ -39,7 +39,7 @@ prefixform(parse('|x+y| ≤ |x|+|y|'))
 
 ## Backends
 
-`parse` returns a tree of `Node` objects, each with `sym` (the source symbol), `kind` (how it was constructed: `infix`, `chain`, `prefixop`, `around`, `matrix`, ...), and children in `arg`, `arg2`, `arg3`. A backend is a function from that tree to a string; `to_latex` is the one included, and dispatches on `kind`. New dialects register a tokenizer in `unicodemath.core.TOKENIZERS`.
+`parse` returns a tree of `Node` objects. A backend such as `to_latex` dispatches on `kind` and reads operands from `arg`, `arg2`, and `arg3`. For `a=b=c`, the root is a `chain` with `sym='='` and three operands in `arg`. Adjacent terms such as `xy` or `x|y|` form a `juxtapose` node. Its `tex` is the separator, empty or a space. Register new input dialects in `unicodemath.core.TOKENIZERS`.
 
 ## Scope
 
