@@ -312,11 +312,15 @@ class _Parser:
         t.kind = 'infix'
         return t
 
+    def _items(self, sep, bp):
+        items = [self.expression(bp)]
+        while self.token.sym == sep:
+            self.advance()
+            items.append(self.expression(bp))
+        return items
+
     def _n_amlist(self, t):
-        a = [self.expression(45)]
-        while self.token.sym == ',':
-            self.advance(',')
-            a.append(self.expression(45))
+        a = self._items(',', 45)
         self.advance(']')
         if len(a) > 1 and all(x.kind == 'amlist' for x in a) and len({len(x.arg) for x in a}) == 1:
             return Node('■', tex='bmatrix', bp=100, kind='matrix', arg=[Node('&', kind='mrow', arg=x.arg) for x in a])
@@ -325,18 +329,12 @@ class _Parser:
 
     def _n_matrix(self, t):
         self.advance('(')
-        rows,row = [],[]
+        t.arg = []
         while True:
-            row.append(self.expression(0))
-            if self.token.sym == '&': self.advance()
-            elif self.token.sym == '@':
-                self.advance()
-                rows.append(row)
-                row = []
-            else: break
-        rows.append(row)
+            t.arg.append(Node('&', kind='mrow', arg=self._items('&', 0)))
+            if self.token.sym != '@': break
+            self.advance()
         self.advance(')')
-        t.arg = [Node('&', kind='mrow', arg=r) for r in rows]
         t.tex = 'aligned' if t.sym == '█' else 'matrix'
         t.bp,t.kind = 100,'matrix'
         return t
