@@ -126,7 +126,7 @@ _prefixop,_quantifier = (partial(_prefix, nudk=k) for k in ('prefixop', 'quant')
 
 def _specs(lst, same=False): return [(x, '\\'+x) if same else (x[0], '\\'+x[2:]) for x in lst]
 
-_symbol([(')',')'), (']',']'), ('}','}'), ('\\}','\\}'), ('&','&'), ('@','@')], -1)
+_symbol([(')',')'), ('}','}'), ('\\}','\\}'), ('&','&'), ('@','@')], -1)
 _prefix('(', '(', 0, 'paren').closer = ')'
 _prefix('{', '{', 0, 'paren').closer = '}'
 _constant(_specs(['α alpha', 'β beta', 'χ chi', 'δ delta', 'Δ Delta', 'γ gamma', 'Γ Gamma', 'ϵ epsilon', 'ɛ varepsilon', 'η eta', 'ι iota', 'κ kappa',
@@ -171,7 +171,7 @@ _JUXT_BP = 72
 _juxtapose = partial(Node, r'\,', tex='', bp=_JUXT_BP, typ='term', kind='juxtapose')
 _infixr('^', '^', 75)
 _infixr('_', '_', 77)
-_aroundfix([('|','|','|','|'), ('⌊','⌋','\\lfloor ','\\rfloor '), ('⌈','⌉','\\lceil ','\\rceil')], 80)
+_aroundfix([('[',']','[',']'), ('|','|','|','|'), ('⌊','⌋','\\lfloor ','\\rfloor '), ('⌈','⌉','\\lceil ','\\rceil')], 80)
 _aroundfix([('⟨','⟩','\\langle','\\rangle'), ('⟦','⟧','\\llbracket','\\rrbracket')], 100)
 _postfix("'", "'", 100)
 _infix('|', '|', 37)
@@ -179,7 +179,6 @@ _infix('⁄', '\\frac', 60, 'frac')
 _prefix('\\{', '\\{', 38, 'setb')
 _prefix('-', '-', 70, 'minus')
 _prefix('√', '\\sqrt', 100, 'sqrt')
-_prefix('[', '[', 100, 'bracket')
 _prefix([('■','■'), ('█','█')], 100, 'matrix')
 _prefix([('frac','\\frac'), ('root','\\root'), ('stackrel','\\stackrel')], 100, 'binary')
 
@@ -226,8 +225,8 @@ class _Parser:
         t.arg2 = self.expression(t.bp-1 if t.kind == 'infixr' else t.bp, juxt)
         if t.sym == '|' and self.token.sym == '|':
             self.advance()
-            right = Node('|', tex='|', bp=80, arg=t.arg2, kind='absr')
-            return _juxtapose(arg=[left,right], tex=' ')
+            t.arg,t.arg2,t.bp,t.kind = t.arg2,None,t.entry.nbp,'around'
+            return _juxtapose(arg=[left,t], tex=' ')
         return t
 
     def _n_const(self, t):
@@ -260,6 +259,7 @@ class _Parser:
         return t
 
     def _n_around(self, t):
+        if t.sym=='[' and self.dialect=='asciimath': return self._n_amlist(t)
         t.arg = self.expression(45)
         self.advance(t.entry.closer)
         t.bp,t.kind = t.entry.nbp,'around'
@@ -287,13 +287,6 @@ class _Parser:
             t.arg2 = self.expression(40)
             self.advance(']')
         t.arg,t.bp,t.kind = self.expression(100),100,'sqrt'
-        return t
-
-    def _n_bracket(self, t):
-        if self.dialect == 'asciimath': return self._n_amlist(t)
-        t.arg = self.expression(45)
-        self.advance(']')
-        t.bp,t.kind = 80,'bracket'
         return t
 
     def _items(self, sep, bp, juxt=True):

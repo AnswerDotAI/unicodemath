@@ -53,7 +53,6 @@ def _chain(t):
         return sep.join(_wrap(x, t) for x in t.arg[:-1]) + ' ' + to_latex(t.arg[-1])
     return sep.join(_wrap(x, t) for x in t.arg)
 
-def _absr(t): return '|' + to_latex(t.arg) + '|'
 def _postfix(t): return _wrap(t.arg, t) + t.tex
 def _prefix(t): return t.tex + ' ' + _wrap(t.arg, t)
 def _minus(t): return t.tex + _wrap(t.arg, t)
@@ -74,8 +73,6 @@ def _setb(t):
 
 def _sqrt(t): return '\\sqrt' + ('[' + to_latex(t.arg2) + ']' if t.arg2 is not None else '') + '{' + to_latex(t.arg) + '}'
 
-def _bracket(t): return '[' + to_latex(t.arg) + ']'
-
 def _frac(t): return '\\frac{' + to_latex(t.arg) + '}{' + to_latex(t.arg2) + '}'
 def _root(t): return '\\sqrt[' + to_latex(t.arg) + ']{' + to_latex(t.arg2) + '}'
 def _stackrel(t): return '\\stackrel{' + to_latex(t.arg) + '}{' + to_latex(t.arg2) + '}'
@@ -83,7 +80,7 @@ def _mrow(t): return '&'.join(to_latex(x) for x in t.arg)
 def _matrix(t): return '\\begin{' + t.tex + '}' + '\\\\'.join(to_latex(r) for r in t.arg) + '\\end{' + t.tex + '}'
 def _amlist(t): return '[' + ','.join(to_latex(x) for x in t.arg) + ']'
 
-_emit = dict(atom=_atom, funcapp=_funcapp, infix=_infix, infixr=_infix, chain=_chain, juxtapose=_chain, absr=_absr, postfix=_postfix, prefix=_prefix,
-    minus=_minus, prefixop=_prefixop, around=_around, quant=_quant, setb=_setb, sqrt=_sqrt, bracket=_bracket, frac=_frac, root=_root,
+_emit = dict(atom=_atom, funcapp=_funcapp, infix=_infix, infixr=_infix, chain=_chain, juxtapose=_chain, postfix=_postfix, prefix=_prefix,
+    minus=_minus, prefixop=_prefixop, around=_around, quant=_quant, setb=_setb, sqrt=_sqrt, frac=_frac, root=_root,
     stackrel=_stackrel, mrow=_mrow, matrix=_matrix, amlist=_amlist)
 
