@@ -64,7 +64,7 @@ class ParseError(Exception):
 class _Sym:
     def __init__(self, sym, tex=None, lbp=0, typ=None):
         store_attr()
-        self.nudk = self.ledk = self.nbp = self.ledbp = self.closer = self.texr = None
+        self.nudk = self.ledk = self.nbp = self.closer = self.texr = None
 
 def _lexer(symbols):
     return re.compile(r'(?P<number>[0-9]+(?:\.[0-9]*)?)|' + symbols + r'|[^\x00-\x20]', re.X).finditer
@@ -105,7 +105,7 @@ def _constant(sym, tex=None, typ=None):
 @_listable
 def _infix(sym, tex, bp, ledk='infix'):
     s = _symbol(sym, tex, bp)
-    s.ledk,s.ledbp = ledk,bp
+    s.ledk = ledk
     return s
 
 @_listable
@@ -174,8 +174,8 @@ _infixr('_', '_', 77)
 _aroundfix([('|','|','|','|'), ('⌊','⌋','\\lfloor ','\\rfloor '), ('⌈','⌉','\\lceil ','\\rceil')], 80)
 _aroundfix([('⟨','⟩','\\langle','\\rangle'), ('⟦','⟧','\\llbracket','\\rrbracket')], 100)
 _postfix("'", "'", 100)
-_infix('|', '|', 37, 'pipe')
-_infix('⁄', '\\frac', 60, 'fracslash')
+_infix('|', '|', 37)
+_infix('⁄', '\\frac', 60, 'frac')
 _prefix('\\{', '\\{', 38, 'setb')
 _prefix('-', '-', 70, 'minus')
 _prefix('√', '\\sqrt', 100, 'sqrt')
@@ -199,7 +199,7 @@ class _Parser:
         if expected and self.token.sym != expected: raise ParseError(f"Expected '{expected}', got '{self.token.sym}'")
         self.token = next(self.toks, END)
 
-    def expression(self, rbp, nbl=False):
+    def expression(self, rbp, juxt=True):
         t = self.token
         if t.bp < 0: raise ParseError('Expected an expression')
         self.advance()
@@ -208,15 +208,27 @@ class _Parser:
             t = self.token
             if rbp < t.bp:
                 self.advance()
-                left = self.led(t, left, nbl)
-            elif t.bp == 0 and not nbl and rbp < _JUXT_BP:
-                right = self.expression(_JUXT_BP, True)
+                left = self.led(t, left, juxt)
+            elif t.bp == 0 and juxt and rbp < _JUXT_BP:
+                right = self.expression(_JUXT_BP)
                 if left.kind == 'juxtapose': left.arg.append(right)
                 else: left = _juxtapose(arg=[left,right])
             else: return left
 
     def nud(self, t): return getattr(self, '_n_'+t.entry.nudk)(t) if t.entry and t.entry.nudk else t
-    def led(self, t, left, nbl): return getattr(self, '_l_'+t.entry.ledk)(t, left, nbl)
+
+    def led(self, t, left, juxt):
+        t.arg,t.kind = left,t.entry.ledk
+        if t.kind == 'postfix': return t
+        if t.kind == 'chain':
+            t.arg = [left, *self._items(t.sym, t.bp, juxt)]
+            return t
+        t.arg2 = self.expression(t.bp-1 if t.kind == 'infixr' else t.bp, juxt)
+        if t.sym == '|' and self.token.sym == '|':
+            self.advance()
+            right = Node('|', tex='|', bp=80, arg=t.arg2, kind='absr')
+            return _juxtapose(arg=[left,right], tex=' ')
+        return t
 
     def _n_const(self, t):
         if t.typ == 'function' and not _infx.match(self.token.sym[0]): t.arg,t.bp,t.kind = self.expression(100),100,'funcapp'
@@ -240,10 +252,10 @@ class _Parser:
     def _n_prefixop(self, t):
         if self.token.sym == '_':
             self.advance('_')
-            t.arg = self.expression(75, True)
+            t.arg = self.expression(75)
         if self.token.sym == '^':
             self.advance('^')
-            t.arg2 = self.expression(t.entry.nbp, True)
+            t.arg2 = self.expression(t.entry.nbp, juxt=False)
         t.arg3,t.bp,t.kind = self.expression(t.entry.nbp),t.entry.nbp,'prefixop'
         return t
 
@@ -254,13 +266,13 @@ class _Parser:
         return t
 
     def _n_quant(self, t):
-        t.arg,t.arg2,t.bp,t.kind = self.expression(35, True),self.expression(35),35,'quant'
+        t.arg,t.arg2,t.bp,t.kind = self.expression(35, juxt=False),self.expression(35),35,'quant'
         return t
 
     def _n_setb(self, t):
         t.arg = []
         if self.token.sym != '\\}':
-            member = self.expression(38, True)
+            member = self.expression(38, juxt=False)
             if self.token.sym in ('|', ':', '∣'):
                 self.advance()
                 t.arg,t.arg2 = member,self.expression(10)
@@ -284,39 +296,11 @@ class _Parser:
         t.bp,t.kind = 80,'bracket'
         return t
 
-    def _l_infix(self, t, left, nbl):
-        t.arg,t.arg2,t.kind = left,self.expression(t.entry.ledbp, nbl),'infix'
-        return t
-
-    def _l_infixr(self, t, left, nbl):
-        t.arg,t.arg2,t.kind = left,self.expression(t.entry.ledbp-1, nbl),'infixr'
-        return t
-
-    def _l_chain(self, t, left, nbl):
-        t.arg,t.kind = [left, self.expression(t.entry.ledbp, nbl)],'chain'
-        while self.token.sym == t.sym:
-            self.advance()
-            t.arg.append(self.expression(t.entry.ledbp, nbl))
-        return t
-
-    def _l_postfix(self, t, left, nbl):
-        t.arg,t.bp,t.kind = left,t.entry.ledbp,'postfix'
-        return t
-
-    def _l_pipe(self, t, left, nbl):
-        t.arg,t.arg2 = left,self.expression(37, nbl)
-        if self.token.sym == '|':
-            self.advance()
-            right = Node('|', tex='|', bp=80, arg=t.arg2, kind='absr')
-            return _juxtapose(arg=[left,right], tex=' ')
-        t.kind = 'infix'
-        return t
-
-    def _items(self, sep, bp):
-        items = [self.expression(bp)]
+    def _items(self, sep, bp, juxt=True):
+        items = [self.expression(bp, juxt)]
         while self.token.sym == sep:
             self.advance()
-            items.append(self.expression(bp))
+            items.append(self.expression(bp, juxt))
         return items
 
     def _n_amlist(self, t):
@@ -341,10 +325,6 @@ class _Parser:
 
     def _n_binary(self, t):
         t.arg,t.arg2,t.bp,t.kind = self.expression(100),self.expression(100),100,t.sym
-        return t
-
-    def _l_fracslash(self, t, left, nbl):
-        t.arg,t.arg2,t.kind = left,self.expression(t.entry.ledbp, nbl),'frac'
         return t
 
 def _node(token):
