@@ -39,7 +39,11 @@ prefixform(parse('|x+y| ≤ |x|+|y|'))
 
 ## Backends
 
-`parse` returns a tree of `Node` objects. A backend such as `to_latex` dispatches on `kind` and reads operands from `arg`, `arg2`, and `arg3`. For `a=b=c`, the root is a `chain` with `sym='='` and three operands in `arg`. Adjacent terms such as `xy` or `x|y|` form a `juxtapose` node. Its `tex` is the separator, empty or a space. Register new input dialects in `unicodemath.core.TOKENIZERS`.
+`parse` returns a tree of `Node` objects. A backend such as `to_latex` dispatches on `kind` and reads operands from `arg`, `arg2`, and `arg3`. For `a=b=c`, the root is a `chain` with `sym='='` and three operands in `arg`. Adjacent terms such as `xy` or `x|y|` form a `juxtapose` node. Its `tex` is the separator, empty or a space.
+
+Absolute values and UnicodeMath square brackets use `kind='around'`. In `x|y|`, the second operand is the same kind of node as a standalone `|y|`. Render `t.tex`, then `t.arg`, then `t.entry.texr`. AsciiMath brackets still form lists and matrices.
+
+Register new input dialects in `unicodemath.core.TOKENIZERS`.
 
 ## Scope
 

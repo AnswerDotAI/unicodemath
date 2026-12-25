@@ -36,7 +36,10 @@ um_samples = {  # chkstyle: ignore-node
 
 def test_jipsen_samples(): chk(json.loads((fixtures/'jipsen_samples.json').read_text()))
 def test_asciimath(): chk(am_samples, 'asciimath')
-def test_unicodemath(): chk(um_samples)
+def test_unicodemath():
+    chk(um_samples)
+    for t in (parse('|y|'), parse('x|y|').arg[1], parse('[y]')):
+        assert t.kind=='around' and t.arg.sym=='y' and t.arg2 is None
 
 def test_malformed():
     for src in ('1+', 'x^', 'a)b', '(x', 'a=', '1+)', '-(x'):
